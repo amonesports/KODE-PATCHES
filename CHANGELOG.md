@@ -1,3 +1,9 @@
+# 1.0.4 (2026-12-28)
+
+### Features
+
+* **Actualizări automate:** Kode Patches se refac singure peste fiecare versiune nouă
+
 # 1.0.3 (2026-12-28)
 
 ### Features
