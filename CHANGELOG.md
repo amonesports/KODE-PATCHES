@@ -1,3 +1,15 @@
+# 1.0.3 (2026-12-28)
+
+### Features
+
+* **Iconițe:** iconița „Original + KODE” (iconița aplicației cu insigna KODE), implicită
+
+# 1.0.2 (2026-12-28)
+
+### Bug Fixes
+
+* **Iconițe:** Kode YouTube și Kode YouTube Music mai mari pe ecranul principal
+
 # 1.0.1 (2026-12-28)
 
 ### Bug Fixes
