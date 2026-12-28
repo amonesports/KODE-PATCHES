@@ -1,3 +1,10 @@
+# 1.0.1 (2026-12-28)
+
+### Bug Fixes
+
+* **Kode GmsCore:** recunoscut corect, fără mesajul „Acțiune necesară”
+* **Splash:** animația Kode Patch se vede întreagă
+
 # 1.0.0 (2026-12-28)
 
 ### Features
