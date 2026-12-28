@@ -1,0 +1,89 @@
+name: Build Kode Patches
+
+on:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - 'patches-bundle.json'
+      - 'CHANGELOG.md'
+      - 'patches/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unpack archive
+        run: |
+          z=$(find . -maxdepth 2 -name '*.zip' -not -path './.git/*' | head -n 1)
+          if [ -z "$z" ]; then echo "Zip not found"; exit 1; fi
+          mkdir -p work && unzip -q -o "$z" -d work
+          d=$(dirname "$(find work -name settings.gradle.kts -not -path '*/build/*' | awk '{print gsub("/","/") " " $0}' | sort -n | head -n 1 | cut -d' ' -f2-)")
+          echo "DIR=$d" >> "$GITHUB_ENV"
+          echo "VER=$(grep -m1 '^version' "$d/gradle.properties" | sed -E 's/.*=[[:space:]]*//')" >> "$GITHUB_ENV"
+          chmod +x "$d/gradlew"
+
+      - name: Build patches
+        working-directory: ${{ env.DIR }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+        run: ./gradlew --no-daemon :patches:buildAndroid -PpatchesName="Kode Patches"
+
+      - name: Prepare release
+        run: |
+          mkdir -p out
+          mpp=$(find "$DIR/patches/build/libs" -name '*.mpp' | head -n 1)
+          if [ -z "$mpp" ]; then echo "No .mpp found"; ls -la "$DIR/patches/build/libs"; exit 1; fi
+          cp "$mpp" "out/patches-$VER.mpp"
+          cp "$DIR/PATCHNOTE.md" out/PATCHNOTE.md
+          python3 - <<'PY'
+          import json, os, datetime
+          ver = os.environ["VER"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          notes = open("out/PATCHNOTE.md", encoding="utf-8").read().strip()
+          data = {
+              "created_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),
+              "description": notes,
+              "download_url": f"https://github.com/{repo}/releases/download/v{ver}/patches-{ver}.mpp",
+              "signature_download_url": "",
+              "version": ver,
+          }
+          with open("patches-bundle.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          PY
+          cp "$DIR/CHANGELOG.md" CHANGELOG.md
+          mkdir -p patches/src/main/resources/actionbar
+          rm -rf patches/src/main/resources/actionbar/assets
+          cp -r "$DIR/patches/src/main/resources/actionbar/assets" patches/src/main/resources/actionbar/assets
+          ls -la out
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VER }}
+          name: Kode Patches ${{ env.VER }}
+          body_path: out/PATCHNOTE.md
+          files: out/*.mpp
+
+      - name: Publish bundle info
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add patches-bundle.json CHANGELOG.md patches/src/main/resources/actionbar/assets
+          git commit -m "Kode Patches v$VER [skip ci]" || echo "Nothing to commit"
+          git push
